@@ -1,55 +1,161 @@
-# Code Chat
+# Code Chat (CodeChat)
 
-本地优先的 AI 对话与编排系统。单文件前端 + 单文件桥接服务，浏览器打开即用。
+**A local-first AI conversation, tool-use and multi-agent orchestration host — packed into one self-contained Windows x64 executable.**
 
-> **定位：仅供可信环境中的个人开发者使用。** 设计假设为单用户本机场景——进程级隔离而非容器、令牌体系防外不防内。在共享机器/公网暴露/不可信插件环境下使用，超出安全承诺范围。
+[English](README.md) | [简体中文](README.zh-CN.md)
 
-## 特性
+![Version](https://img.shields.io/badge/version-v27.01-blue)
+![Platform](https://img.shields.io/badge/platform-Windows%20x64-0078D6)
+![.NET](https://img.shields.io/badge/.NET-8%20self--contained-512BD4)
+![Python](https://img.shields.io/badge/Python-3.9--3.13-yellow)
+![License](https://img.shields.io/badge/license-MIT-green)
 
-- **四种会话模式**：Chat（纯对话）/ Agent（任务清单驱动）/ Agent-2（单轮 agentic loop，一轮内最多 12 次工具调用，结果不裁剪回传）/ 群聊
-- **本地能力桥**：Python/CMD/PowerShell 终端、网页抓取、文件读写、屏幕截图、键鼠控制、执行历史检索——全部经 SecurityGate + AI 审查双层安全（fail-closed）
-- **多 AI 成员**：每成员独立服务商/模型/persona/思考模式，随会话保存
-- **上下文工程**：窗口轮数保留、自动摘要、工具结果暂存、长会话桥接分片按需加载、导出前自动拉齐
-- **EPIP 插件生态**：本地执行插件（Python 沙箱）+ 服务插件（HTTP 端口）。内置 [ai_ork AI 编排端口]——对 Agent 隐藏的服务插件，外部 Web 前端可凭 token 创建/控制会话，为游戏/多 AI 研讨类应用提供基础设施
-- **安全模型**：自动生成令牌、审查通道一次性 key、插件独立进程+资源限制、结果带外完整性校验、停止按钮真正终止进程
+&gt; **Positioning & security notice:** CodeChat is designed for **personal use in a trusted, single-user local environment**. It is **not a container sandbox** — isolation relies on loopback-only HTTP, pass-approval sessions, process-level controls (`SecurityGate` tiers + AI dangerous-command review), and scoped credentials. Do not expose it to the public internet or run untrusted MCP servers / plugins on shared machines.
 
-## 快速开始
+## ✨ Highlights (v27.01)
+
+- **Single-file host, in-memory core**: One self-contained .NET 8 Windows x64 EXE (~46 MB, no .NET installation needed). Core Python modules are embedded inside `payload.zip` in the EXE, **hash-verified (`manifest.json`) and executed in memory** — core source code is never extracted to disk. An embedded plain-UTF-8 `.t` manual lives in memory and is searchable offline via the `Query tool`.
+- **Native MCP client**: Connect external Model Context Protocol servers by pasting standard Claude/Cursor `{"mcpServers": {...}}` JSON. Supports **stdio** local commands and **Streamable HTTP** (JSON & SSE responses, protocol `2025-06-18` with fallback to `2024-11-05`). Tools expose their **original `inputSchema` JSON Schema** in both text protocol and native Function Calling.
+- **Two-layer tool control**: Global tool toggles in **More Options → AI Tools** plus **per-session tool selection** for Agent-2 (in the New Session wizard and **Chat Settings → Session Tools**). Agent-2 prompts default to **13 core tools** so models aren't overwhelmed; specialized built-ins and MCP tools are opt-in per session.
+- **System background runner & re-login stability**: Agent tasks run on a host-managed System background runner with a primary-runner lease and a single ordered SSE stream. Closing, refreshing or logging back into your browser **does not re-run completed outputs**.
+- **Three context-trimming modes**: Mutually exclusive, all off by default — (1) auto rolling summary (`autoSummary`), (2) keep-last-N trim without summary (`trimMode`), and (3) **Token-budget predictive pruning (`tokenMode`)** with a non-linear 8K–2M slider and higher-priority next-round consumption prediction. Original history stays on disk and is recoverable via `history query`.
+- **Prefix-cache friendly & batch-capable**: Stable system prompt + conversation history first, volatile state at the tail — measured **~85.5% input cache hit rate** on DeepSeek. Up to 4 independent `&lt;tool_call&gt;` blocks per step are executed sequentially and merged into one `&lt;tool_response&gt;` turn.
+
+## 🧩 Session Modes
+
+| Mode | Description |
+|---|---|
+| **Group Chat** | Multi-AI discussion or pure user chat; per-member provider, model, persona and role; programmable orchestration DSL (sequential/parallel stages, member visibility, scoreboards and conditional triggers). |
+| **Agent** | One lead AI dispatches up to 4 worker AIs, driven by a task hub (`tasklist` long-term checklist, `memo` long-term scratch memory) and playbook guidance. |
+| **Agent-2** | One-on-one multi-step agentic loop with up to **12 tool calls per round budget**, independent tool cards, streaming reasoning, and clean `[#reply]=` user-facing answers. |
+
+## 🛠 Tool System
+
+### Default Agent-2 prompt tools (13 built-ins ON)
+`cmd`, `powershell`, `python`, `webfetch`, `textfile`, `keymouse`, `screenshot`, `exec_history`, `plugin`, `time`, `history`, `query` (manual search), `inquiry` (ask user).
+
+### Opt-in built-ins (6 built-ins OFF by default in Agent-2)
+`tasklist`, `memo`, `vision` (image identify), `write` (write text), `plot` (function plot), `sysinfo` (system info). Still enabled globally and checkable per session whenever needed.
+
+### MCP servers (stdio & Streamable HTTP)
+Configure in **More Options → AI Tools → MCP Servers**:
+
+```json
+{
+  "mcpServers": {
+    "local-python": {
+      "command": "python",
+      "args": ["D:/mcp/my_server.py"],
+      "timeout": 60
+    },
+    "remote-tools": {
+      "type": "http",
+      "url": "http://127.0.0.1:3000/mcp",
+      "headers": { "Authorization": "Bearer YOUR_TOKEN" }
+    }
+  }
+}
+```
+
+- Click **Save & Connect MCP** to connect and discover tools; tools appear as `mcp__&lt;server&gt;__&lt;tool&gt;` and can be toggled globally or checked per Agent-2 session.
+- Windows `.cmd` / `.bat` / `npx` commands are wrapped automatically; local stdio servers require their runtime (`python`, `npx`, etc.) on your machine's `PATH`.
+- On shutdown (`shutdown -p`, `shutdown -s`, resets, exit), CodeChat terminates only its own spawned child processes (core, background runner, owned llama.cpp and stdio MCP children) — external processes are never killed.
+
+### Tool protocols
+- **Strict text protocol (default)**: `&lt;tool_call&gt;{"name":"...","arguments":{...}}&lt;/tool_call&gt;` with `&lt;tool_response&gt;` results. Includes automatic tolerance for Qwen / Hermes XML dialects (`&lt;function=...&gt;`, `&lt;function ...&gt;`, `&lt;parameter ...&gt;`) and DeepSeek DSML tags so local models don't fail into retry loops.
+- **Native Function Calling (opt-in)**: Enable **启用 DeepSeek 原生工具调用** in API Settings to use OpenAI-compatible `tools` / `tool_calls` for DeepSeek Agent-2 members.
+
+## 🧠 Models & API Keys
+
+- **Built-in providers**: Alibaba Cloud Bailian (DashScope compatible mode), DeepSeek, and local **llama.cpp** (offline GGUF inference with built-in model probing and scheduling), plus OpenAI-compatible Base URLs.
+- **`max_tokens` default: 8192** (range 16–65536).
+- **API key security**: Keys are saved only through the internal **C63** credential pipeline (encrypted storage bound to the embedded `.t` manual hash). Plaintext keys are never written into `core_config.json` or logs, and **no AI tool can invoke C63**. UI language (`zh`/`en`) and AI reply language are independent settings.
+
+## 🎨 Rendering & Export
+
+- **KaTeX math** (`$...$`, `$$...$$`, `\(...\)`, `\[...\]`, environments and LaTeX blocks), **GFM tables**, and inline **SVG preview & download** (` ```svg ` fenced blocks, including SMIL animations).
+- **Export**: Exports the full conversation to `.txt` and downloads via a fetch `Blob` — supports spaces in session names and repeated downloads without 404, and includes tool-call arguments and results.
+
+## 🔐 Security Model
+
+- **Loopback only**: Outer web host and inner Python core (`127.0.0.1`, port 8765–8775 internally) listen on loopback only. Direct unauthenticated requests get 401/empty 404.
+- **Pass approval**: First visit lands on a waiting page; approve with `Y` (or deny with `N`) in the host console within 120 seconds. Pass is stored in an HttpOnly Cookie; **one pass = one active client**. Logout only revokes the current pass/UID.
+- **SecurityGate T0–T5**: Six terminal security tiers, optional fail-closed AI dangerous-command review, dead-man fuse, and scoped allowed directories (`allowed_dirs`). MCP stdio processes are cleaned up via OS process groups / PID trees on close.
+
+## 🚀 Quick Start
+
+1. Download **`CodeChat-v27.01-Windows-x64.zip`** from the [Releases](../../releases) page and extract it.
+2. Double-click **`CodeChat-v27.01-Windows-x64.exe`**. A console window opens and performs environment checks; core modules load in memory.
+3. When your browser opens the local waiting page, type **`Y`** in the EXE console to approve access.
+4. In sidebar **API 设置 (API Settings)**, fill in your cloud Base URL + API Key, or point llama.cpp to your local model endpoint.
+5. Click **＋ 开启新会话** and pick **Group Chat**, **Agent**, or **Agent-2**.
+
+### Host console commands
+
+| Command | Effect |
+|---|---|
+| `status` / `open` / `start` | Show status / open browser / start a stopped core |
+| `shutdown -p` | Stop web host, Python core and owned children, keep console (`start` resumes) |
+| `shutdown -s` | Full shutdown and exit EXE (keeps all data) |
+| `shutdown -r` | Stop and restart the full flow without leaving console |
+| `access` / `access clear` | List pass requests and passes / revoke all passes |
+| `reset -c` / `reset -w` | Reset host config (keep data) / reset dependency wizard history |
+| `reset -a` / `reset -a -s` | Stop → backup & verify ZIP → delete `codechat` data / **no backup** → delete all data and exit |
+
+## ⚠️ Upgrading to v27.01
+
+- **Re-enter API keys once**: The embedded `.t` manual was updated. Because C63 derives its key from the `.t` hash, previously saved encrypted API keys are invalidated. Re-enter them once in **API Settings** on first launch.
+- **Test local models in a new session**: Local models (e.g. Qwen on llama.cpp) can be biased by earlier failed tool calls in old conversation history — test in a **new Agent-2 session**.
+
+## 🧱 Architecture & Source Layout
+
+All runtime data (configs, chats, uploads, plugins, optional dependencies, llama.cpp and models, caches) lives in the `codechat/` folder next to the EXE. Only core code and manuals are memory-resident.
 
 ```text
-1. 运行 local_bridge_server-v26.11.py（控制台显示 token）
-2. 浏览器打开 Code-Chat-v26.11.html → 填 127.0.0.1:8765 + token → 握手
-3. 左侧「API 设置」配置 LLM（key 只存浏览器）
-4. 开聊
+CodeChat.Host.csproj          # .NET 8 single-file build (packs ToolManual.t and payload.zip on build)
+Program.cs, CodeChatApplication.cs, ConsoleUi.cs
+Hosting/                      # WebHostService (loopback host/proxy/auth), BgAgentService (System runner), AccessPage
+Runtime/                      # PythonCoreProcess, PayloadPackage, AccessControlService, LoginCredentialService, DataResetService...
+Tools/BuildToolManual.py      # Copies BuildSources/ToolManual.txt -&gt; Payload/ToolManual.t (plain UTF-8)
+BuildSources/ToolManual.txt   # Source of the embedded .t manual
+PayloadSource/
+  manifest.json               # Version, python_modules order and SHA-256 map for embedded files
+  core_server.py              # Python bootstrap entry
+  src/                        # 00_core.py ... 14_aiork.py (15 modular Python chunks executed in one memory namespace)
+  web/                        # Frontend HTML/CSS/JS (tools, agent loops, renderers, settings, i18n)
 ```
 
-## 组件
+### Build from source
 
-| 文件 | 说明 |
+Requires **.NET 8 SDK** and **Python 3.9–3.13**:
+
+```bash
+dotnet publish CodeChat.Host.csproj -c Release -r win-x64 --self-contained true -o ./publish
+```
+
+&gt; **Developer note:** After editing any file under `PayloadSource/`, update its entry in `PayloadSource/manifest.json` (`sha256` map, and `version` if bumping). The host verifies every embedded file's SHA-256 at startup and refuses mismatched payloads. The MSBuild targets automatically regenerate `ToolManual.t` and re-zip `Payload/payload.zip` before compiling.
+
+## 🔎 Release Checksums (v27.01)
+
+| Artifact | SHA-256 |
 |---|---|
-| `Code-Chat-v26.11.html` | 前端单文件（四种模式/编排/渲染/插件菜单/AI 编排面板） |
-| `local_bridge_server-v26.11.py` | 桥接单文件（HTTP 服务/终端/安全引擎/插件运行时/存储） |
-| `ai_ork.epip` | AI 编排端口服务插件（可选安装） |
+| `CodeChat-v27.01-Windows-x64.zip` | `f28567176cc5dd75b067834586b34237fd6fb54e56c2ba3d8d7e778510903de4` |
+| `CodeChat-v27.01-Windows-x64.exe` (inside zip) | `1be49d6efdfcc1d30596c9307e333a06862a12291f8835d03a22ba7d5e3fda04` |
 
-## 文档
-
-- [EPIP标准.md](docs/EPIP标准.md) — 插件构建/接入/服务插件规范（v1.1 正式版）
-- [安全设置说明.md](docs/安全设置说明.md) — 令牌体系/SecurityGate/审查通道/部署加固清单
-- [项目介绍.md](docs/项目介绍.md) — 定位/功能与代码实现详解/发布流程
-
-## 版本与校验
-
-版本号规则：年月式（v26.11 = 2026 年 11 月线），前后端同版本强制配对。
-
-| 发布物 | SHA-256 |
-|---|---|
-| Code-Chat-v26.11.html | `ccf7b2d7b0ec889eee945de30123bb820a3eae05353342d511c17b6b51104534` |
-| local_bridge_server-v26.11.py | `de04b6498fca4646b478698e0b03ab23441a409b4b21c416bdf3a1cf90ce636a` |
-| ai_ork.epip | `a881269f08abd42db41f30d6268b950511e3dd45e02be916e41a6f5ae2193d95` |
+Verify in PowerShell:
 
 ```powershell
-Get-FileHash .\local_bridge_server-v26.11.py -Algorithm SHA256
+Get-FileHash .\CodeChat-v27.01-Windows-x64.zip -Algorithm SHA256
+Get-FileHash .\CodeChat-v27.01-Windows-x64.exe -Algorithm SHA256
 ```
 
-## 许可
+## 📚 Documentation
+
+- [EPIP标准.md](docs/EPIP标准.md) — EPIP plugin packaging, local execution and service plugin specification
+- [安全设置说明.md](docs/安全设置说明.md) — Pass security, SecurityGate tiers and hardening notes (note: pass model & host architecture updated in v27.01)
+- [项目介绍.md](docs/项目介绍.md) — Project background and design notes
+- Embedded `.t` manual — ask the `Query tool` inside CodeChat for up-to-date v27.01 tool, MCP and context-mode documentation
+
+## 📄 License
 
 [MIT](LICENSE) — Copyright (c) 2026 Code Chat contributors
