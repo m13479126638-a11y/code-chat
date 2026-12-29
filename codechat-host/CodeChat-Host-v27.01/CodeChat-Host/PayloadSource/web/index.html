@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+ <meta charset="UTF-8">
+ <meta name="viewport" content="width=device-width, initial-scale=1.0">
+ <title>Code Chat</title>
+ <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 rx=%2716%27 fill=%27%23315EFB%27/%3E%3Cpath d=%27M18 20h28v20H30l-8 8v-8h-4z%27 fill=%27white%27/%3E%3C/svg%3E">
+ <link rel="stylesheet" href="css/style.css">
+ <script src="js/core-math.js"></script>
+ <base target="_blank">
+</head>
+<body>
+ <!-- ================= 封面 · Stream  ================= -->
+ <div id="coverStage">
+ <header class="cv-header">
+ <div class="cv-brand">
+ <span class="cv-brand-mark"></span>
+ <span>Code Chat</span>
+ <span class="cv-brand-ver">v27.01</span>
+ <span class="cv-brand-sub" data-i18n="welcome.tagline">本地优先的多 AI 协作空间</span>
+ </div>
+ <button id="btnCoverTheme" class="cv-theme-btn" type="button" data-i18n-title="cover.toggleTheme" title="切换浅色 / 深色主题" data-i18n="cover.dark">◐ 深色</button>
+ </header>
+
+ <div class="cv-stage">
+ <canvas id="cvCanvas"></canvas>
+ <div class="cv-title-layer">
+ <div class="cv-title-wrap" id="cvTitleWrap">
+ <h1 class="cv-typing-title">
+ <span id="cvTyped"></span><span class="cv-cursor" id="cvCursor"></span>
+ </h1>
+ <div class="cv-input-shell" id="cvInputShell" role="button" tabindex="0" data-i18n-aria="cover.enterProject" aria-label="点击进入项目">
+ <span class="cv-input-dot"></span>
+ <span class="cv-input-placeholder" contenteditable="true" spellcheck="false"
+                              data-ph="输入指令，或点击进入项目（Shift+Enter 指令模式）"></span>
+ <svg class="cv-input-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none"
+                             stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+ <path d="M7 17L17 7" />
+ <path d="M9 7h8v8" />
+ </svg>
+ </div>
+ <div class="cv-mode-row" id="cvModeRow">
+ <button class="cv-mode-btn" id="cvNewGroup"><img class="mode-ico" src="img/icon-chat.png" alt=""><span data-i18n="welcome.modeChat">Chat 模式</span></button>
+ <button class="cv-mode-btn" id="cvNewAgent"><img class="mode-ico" src="img/icon-agent.png" alt=""><span data-i18n="welcome.modeAgent">Agent 模式</span></button>
+ <button class="cv-mode-btn" id="cvNewAgent2"><img class="mode-ico" src="img/icon-agent2.png" alt=""><span data-i18n="welcome.modeAgent2">Agent-2 模式</span></button>
+ </div>
+ </div>
+ </div>
+ </div>
+
+ <!-- 参数面板已移除 -->
+ </div>
+ <div id="cursorDot"></div>
+ <div id="cursorRing"></div>
+ <div id="app">
+ <aside id="sidebar" class="hidden">
+ <section class="card" id="cardSess">
+ <h3><span class="h3-title"><img class="ico-line sec-ico" src="img/chat_icon_icon.png" alt="" style="vertical-align:-3px;margin-right:6px;"><span data-i18n="sidebar.sessionsTitle">聊天设置</span></span><span class="caret">▾</span></h3>
+ <div class="card-body">
+ <button id="btnGoCover" class="pill btn-gray" style="width:100%;margin-bottom:8px;" data-i18n="chat.backCover">⌂ 返回封面</button>
+ <button id="btnNewSess" class="pill btn-blue" style="width:100%;margin-bottom:10px;" data-i18n="chat.newSession">＋ 开启新会话</button>
+ <div id="sessList"></div>
+ <div id="sessToolsBox" style="display:none;margin-top:10px;border-top:1px solid var(--line);padding-top:8px;">
+ <div class="swrow" style="font-size:12px;margin-bottom:4px;"><span><b data-i18n="mcp.sessToolsTitle">本会话工具（Agent-2）</b></span><button id="btnSessToolsDefault" type="button" class="btn-gray pill" style="font-size:11px;padding:2px 8px;margin:0;" data-i18n="mcp.resetDefault">恢复默认</button></div>
+ <div class="hint" style="font-size:11px;margin:2px 0 6px;line-height:1.45;" data-i18n="mcp.sessToolsHint">勾选才会注入本会话提示词：默认开启 13 个基础工具（部分专用工具与 MCP 默认关）。全局禁用需先在「AI 工具」开启。</div>
+ <div id="sessToolsList" style="max-height:230px;overflow-y:auto;display:flex;flex-direction:column;gap:3px;"></div>
+ </div>
+ </div>
+ </section>
+
+ <section class="card" id="cardApi">
+ <h3><span class="h3-title"><img class="ico-line sec-ico" src="img/key_icon.png" alt="" style="vertical-align:-3px;margin-right:6px;"><span data-i18n="sidebar.apiTitle">API 设置</span></span><span class="caret">▾</span></h3>
+ <div class="card-body">
+ <div class="provider-block">
+ <div class="prov-title"><span data-i18n="api.bailian">阿里云百炼</span><span class="prov-tag" data-i18n="api.bailianTag">DashScope 兼容模式</span></div>
+ <label>API Key<input id="inpKeyBailian" type="password" placeholder="sk-xxxxxxxx"></label>
+ <label>Base URL<input id="inpBaseBailian" type="text"></label>
+ <div><button class="btn-gray btnTest pill" data-prov="bailian" style="font-size:12px;padding:5px 12px;" data-i18n="api.test">测试连接</button><span class="testResult" id="testBailian"></span></div>
+ </div>
+ <div class="provider-block">
+ <div class="prov-title"><span>DeepSeek</span><span class="prov-tag" data-i18n="api.deepseekTag">API · 兼容 OpenAI</span></div>
+ <label>API Key<input id="inpKeyDeepseek" type="password" placeholder="sk-xxxxxxxx"></label>
+ <label>Base URL<input id="inpBaseDeepseek" type="text"></label>
+ <label style="display:flex;align-items:flex-start;gap:8px;margin-top:10px;cursor:pointer;">
+ <input id="chkDeepseekNativeTools" type="checkbox" style="width:auto;margin:3px 0 0;flex:none;">
+ <span><span data-i18n="api.nativeTools">启用 DeepSeek 原生工具调用</span><span class="prov-tag">Agent-2 · tools / tool_calls</span></span>
+ </label>
+ <p class="hint" style="margin:6px 0 10px;" data-i18n="api.nativeToolsHint">开启：Agent-2 使用原生 Function Calling，可调用统一目录中的内置、EPIP 与 Harness 工具。关闭：回退严格文本协议；EPIP 仍可经 plugins 工具调用，Harness 原生工具不注入。</p>
+ <div><button class="btn-gray btnTest pill" data-prov="deepseek" style="font-size:12px;padding:5px 12px;" data-i18n="api.test">测试连接</button><span class="testResult" id="testDeepseek"></span></div>
+ </div>
+ <div class="provider-block">
+ <div class="prov-title"><span>llama.cpp</span><span class="prov-tag" data-i18n="api.llamaTag">本地 · OpenAI 兼容 · 密钥可选</span></div>
+ <label>API Key<input id="inpKeyLlama" type="password" data-i18n-placeholder="api.keyOptional" placeholder="可选：本地服务可留空"></label>
+ <label>Base URL<input id="inpBaseLlama" type="text" placeholder="http://127.0.0.1:8080/"></label>
+ <div><button class="btn-gray btnTest pill" data-prov="llama" style="font-size:12px;padding:5px 12px;" data-i18n="api.test">测试连接</button><span class="testResult" id="testLlama"></span></div>
+ </div>
+
+ <p class="hint" data-i18n="api.hint">API Key 仅保存在本机后端，浏览器不留存任何密钥；聊天与前端设置也不写入浏览器。每个 AI 成员可独立选择服务商与模型。若浏览器直连被跨域拦截，可将 Base URL 改为你的代理地址。</p>
+ </div>
+ </section>
+
+ <section class="card" id="cardPlugins">
+ <h3><span class="h3-title"><img class="ico-line sec-ico" src="img/puzzle_icon_icon.png" alt="" style="vertical-align:-3px;margin-right:6px;"><span data-i18n="sidebar.pluginsTitle">插件</span></span><span class="caret">▾</span></h3>
+ <div class="card-body">
+ <div class="plugin-toolbar">
+ <div class="plugin-summary" id="pluginSummary" aria-live="polite"><strong data-i18n="plugins.epipTitle">EPIP 插件</strong><span data-i18n="plugins.waiting">等待核心服务连接</span></div>
+ <button id="btnPluginRefresh" class="btn-gray pill plugin-refresh" type="button" data-i18n="plugins.refresh">↻ 刷新</button>
+ </div>
+ <div class="plugin-directory" id="pluginDirectory"><span data-i18n="plugins.dirLabel">目录：</span>ai-agent/plugin/*.epip</div>
+ <div class="plugin-list" id="pluginList"><div class="plugin-empty" data-i18n="plugins.empty">核心服务连接后，可扫描并管理 .epip 插件。</div></div>
+ <div class="plugin-notice" id="pluginNotice" role="status" aria-live="polite"></div>
+ <p class="hint" data-i18n="plugins.epipHint">EPIP：刷新与勾选不会自动运行主脚本；只有 Agent 主 AI 显式调用 plugins 工具才执行，脚本与 RPC 命令均由核心服务安全策略审查。</p>
+ <div class="plugin-toolbar" style="margin-top:14px;">
+ <div class="plugin-summary" id="dshSummary"><strong data-i18n="plugins.dshTitle">DeepSeek Harness 工具插件</strong><span data-i18n="plugins.waiting">等待核心服务连接</span></div>
+ </div>
+ <div class="plugin-directory" id="dshDirectory"><span data-i18n="plugins.dirLabel">目录：</span>codechat/data/dsh_plugin</div>
+ <div class="plugin-list" id="dshList"><div class="plugin-empty" data-i18n="plugins.dshEmpty">支持 apply(ctx) / defineTool 工具插件；启用会执行 apply。</div></div>
+ <div class="plugin-notice" id="dshNotice" role="status" aria-live="polite"></div>
+ <p class="hint" data-i18n="plugins.dshHint">Harness：兼容工具插件的 apply(ctx)、inject=['tools']、ctx.tools.register 与 defineTool。启用/刷新已启用插件会执行 apply；不支持其他 Cordis 服务、Harness 会话或 UI 插件。Node 进程隔离不是容器。</p>
+ </div>
+ </section>
+
+ <section class="card" id="cardAiOrk" style="display:none">
+ <h3><span data-i18n="sidebar.aiorkTitle">AI编排端口</span><span class="caret">▾</span></h3>
+ <div class="card-body">
+ <p class="hint" data-i18n-html="aiork.hint">
+ ai_ork 服务插件已启用，核心服务正在提供 <code>/api/aiork/*</code> 端口。
+ 开放端口后，外部 Web 前端可凭 ork_token 创建/控制 Chat 会话（详见 ai_ork.epip 包内 prompt.md）。
+ </p>
+ <div id="aiorkStatus" class="plugin-notice" role="status" aria-live="polite"></div>
+ <div class="row2">
+ <button id="btnAiorkOpen" class="btn-gray pill" type="button" data-i18n="aiork.open">开放端口</button>
+ <button id="btnAiorkRotate" class="btn-gray pill" type="button" disabled data-i18n="aiork.rotate">轮换 token</button>
+ </div>
+ <label id="aiorkTokenWrap" style="display:none">
+ ork_token
+ <input id="inpAiorkToken" readonly style="width:100%">
+ </label>
+ </div>
+ </section>
+
+ <section class="card" id="cardCtx">
+ <h3><span class="h3-title"><img class="ico-line sec-ico" src="img/hammer_icon_icon.png" alt="" style="vertical-align:-3px;margin-right:6px;"><span data-i18n="sidebar.ctxTitle">AI设置</span></span><span class="caret">▾</span></h3>
+ <div class="card-body">
+ <div class="row2">
+ <label><span data-i18n="ctx.window">保留最近 N 轮原文</span><input id="inpWindow" type="number" min="1" max="50"></label>
+ <label><span data-i18n="ctx.sumProv">纪要服务商</span><select id="selSumProv"><option value="bailian" data-i18n="api.bailian">阿里云百炼</option><option value="deepseek">DeepSeek</option><option value="llama">llama.cpp</option></select></label>
+ </div>
+ <label><span data-i18n="ctx.sumModel">纪要模型</span><input id="inpSumModel" type="text"></label>
+ <div class="swrow"><span><span data-i18n="ctx.mode1">「模式一」自动压缩更早轮次为纪要</span><div class="sub" data-i18n="ctx.mode1Sub">启动指定LLM执行摘要</div></span><label class="ioswitch"><input id="chkAutoSum" type="checkbox"><span class="tr"></span></label></div>
+ <div class="swrow"><span><span data-i18n="ctx.mode2">「模式二」:仅保留最近 N 轮</span><div class="sub" data-i18n="ctx.mode2Sub">超出的对话直接丢弃不摘要</div></span><label class="ioswitch"><input id="chkTrimMode" type="checkbox"><span class="tr"></span></label></div>
+ <div class="swrow"><span><span data-i18n="ctx.mode3">「模式三」按 Token 额度与预测重排上下文</span><div class="sub" data-i18n="ctx.mode3Sub">剩余额度低于 x% 或不够预计下轮消耗时重排，不调纪要模型</div></span><label class="ioswitch"><input id="chkTokenMode" type="checkbox"><span class="tr"></span></label></div>
+ <div style="margin:6px 0 4px;">
+ <div class="sub" style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:12px;line-height:1.4;margin:4px 0 3px;color:var(--text-2);"><span data-i18n="ctx.tokenBudgetSlider">Token 预算额度（非线性滑条）</span><span id="tokenSliderValLab" style="font-weight:600;font-size:12px;white-space:nowrap;flex:none;"></span></div>
+ <input id="inpTokenSlider" type="range" min="0" max="100" step="1" value="30" style="width:100%;margin:2px 0;">
+ <div class="sub" style="display:flex;justify-content:space-between;flex-wrap:wrap;font-size:11px;line-height:1.4;color:var(--text-3);"><span>0%:8K</span><span>30%:32K</span><span>80%:1M</span><span>100%:2M</span></div>
+ </div>
+ <div class="row2">
+ <label><span data-i18n="ctx.tokenBudget">额度数值填写（8,192~2,097,152）</span><input id="inpTokenBudget" type="number" min="8192" max="2097152" step="1024" value="32768"></label>
+ <label><span data-i18n="ctx.tokenRemainPct">剩余额度触发线（%）</span><input id="inpTokenRemainPct" type="number" min="1" max="50" step="1" value="10"></label>
+ </div>
+ <div id="tokenModeProgress" class="sub" style="margin:4px 0 6px;font-size:11.5px;line-height:1.45;color:var(--text-3);"></div>
+ <div class="row2" style="margin-top:8px;">
+ <label><span data-i18n="ctx.maxTok">单次回复 max_tokens</span><input id="inpMaxTok" type="number" min="16" max="65536"></label>
+ <label>temperature<input id="inpTemp" type="number" step="0.1" min="0" max="2"></label>
+ </div>
+ <label><span data-i18n="ctx.ctxSize">模型上下文上限（tokens，0=未知）</span><input id="inpCtxSize" type="number" min="0" max="1000000" step="1024"></label>
+ <label><span data-i18n="ctx.maxChars">发言长度提示（字）</span><input id="inpMaxChars" type="number" min="32" max="2048"></label>
+ <button id="btnSumNow" class="btn-gray pill" style="font-size:13px;" data-i18n="chat.summarize">立即整理上下文</button>
+ <div id="ctxStats" class="stats">—</div>
+ </div>
+ </section>
+
+ <section class="card" id="cardTask">
+ <h3><span data-i18n="sidebar.taskTitle">Agent 任务中枢</span><span class="caret">▾</span></h3>
+ <div class="card-body">
+ <label>
+ <span data-i18n="task.modeLabel">任务清单启用策略</span>
+ <select id="selTaskMode">
+ <option value="auto" data-i18n="task.modeAuto">按需启用：仅多步骤/多阶段任务由主 AI 建清单</option>
+ <option value="on" data-i18n="task.modeOn">总是启用：任务开始即要求主 AI 拆解建清单</option>
+ <option value="off" data-i18n="task.modeOff">关闭：不启用任务清单与结束驳回</option>
+ </select>
+ </label>
+ <div id="taskListBox" style="margin-top:8px;"></div>
+ <div class="row2" style="margin-top:6px;align-items:center;">
+ <input id="inpTaskAdd" type="text" data-i18n-placeholder="task.addPlaceholder" placeholder="手动添加任务项…" style="flex:1;margin-top:0;">
+ <button id="btnTaskAdd" class="btn-gray pill" style="font-size:13px;padding:6px 14px;">＋</button>
+ </div>
+ <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;font-size:12.5px;color:#3a3a3c;">
+ <span data-i18n="task.memoTitle">专用暂存区（长期记忆）</span>
+ <button id="btnMemoClear" class="btn-gray pill" style="font-size:11px;padding:3px 10px;" data-i18n="task.memoClear">清空</button>
+ </div>
+ <div id="memoListBox"></div>
+ <p class="hint" data-i18n="task.hint">任务清单与专用暂存区独立于对话流水长期保存，每轮完整注入主 AI——上下文整理或「模式二」丢弃都冲不掉，防止长程任务中遗忘目标。清单存在未了结项（未勾选也未打叉 ）时，系统会在每轮 AI 回复完成后自动推进一轮，且主 AI 的 [结束] 请求会被驳回；确认无法完成的项可打叉 （视为已了结），防止清单卡死空转。</p>
+ <p class="hint" id="taskModeHint" style="display:none;color:#FF9F0A;" data-i18n="task.modeHint">当前会话为群聊模式：任务中枢仅 Agent 模式生效。</p>
+ </div>
+ </section>
+
+ <section class="card" id="cardUi">
+ <h3><span class="h3-title"><img class="ico-line sec-ico" src="img/palette_icon_icon.png" alt="" style="vertical-align:-3px;margin-right:6px;"><span data-i18n="sidebar.uiTitle">聊天窗口</span></span><span class="caret">▾</span></h3>
+ <div class="card-body">
+ <div class="swrow"><span><span data-i18n="ui.dark">深色模式</span><div class="sub" data-i18n="ui.darkSub">低亮度界面 · 设置自动保存</div></span><label class="ioswitch"><input type="checkbox" id="chkDark"><span class="tr"></span></label></div>
+ <label style="margin-top:10px;"><span data-i18n="ui.coverEffect">开始界面动态效果</span>
+ <select id="selCoverEffect">
+ <option value="off" data-i18n="ui.effectOff">关（随浅色 / 深色主题）</option>
+ <option value="stream" data-i18n="ui.effectStream">数据流光</option>
+ <option value="universe" data-i18n="ui.effectUniverse">宇宙</option>
+ </select>
+ </label>
+ <p class="hint" style="margin:2px 0 10px;" data-i18n="ui.effectHint">默认数据流光；返回欢迎页后立即应用。无鼠标或键盘操作时，欢迎文字自动隐藏，移动鼠标或按键即可恢复。</p>
+ <div class="swrow"><span><span data-i18n="ui.glass">毛玻璃效果</span><div class="sub" data-i18n="ui.glassSub">气泡半透明 + 模糊</div></span><label class="ioswitch"><input type="checkbox" id="chkGlass"><span class="tr"></span></label></div>
+ <div class="swrow"><span><span data-i18n="ui.stars">星空背景</span><div class="sub" data-i18n="ui.starsSub">闪烁星星 + 流星</div></span><label class="ioswitch"><input type="checkbox" id="chkStars"><span class="tr"></span></label></div>
+ <label style="margin-top:6px;"><span data-i18n="ui.opacity">背景透明度</span> <span id="opacityVal">100%</span><input type="range" id="rngOpacity" min="10" max="100" step="5" value="100"></label>
+ <div class="swrow" id="mouseSwrow"><span><span data-i18n="ui.mouse">鼠标互动</span><div class="sub" data-i18n="ui.mouseSub">背景视差 + 气泡跟随</div></span><label class="ioswitch"><input type="checkbox" id="chkMouse"><span class="tr"></span></label></div>
+ <p class="hint" id="mouseLockHint" style="display:none;color:#FF9F0A;margin-top:2px;" data-i18n="ui.mouseLockHint">已开启毛玻璃效果：为避免 backdrop-filter 与视差变换叠加产生渲染异常，鼠标互动（背景视差 + 气泡跟随）已自动锁定关闭。关闭毛玻璃后即可重新开启。</p>
+ <div class="cur-block">
+ <div class="swrow"><span><span data-i18n="ui.cursor">鼠标皮肤：透明准星</span><div class="sub" data-i18n="ui.cursorSub">中心点＝真实指针，圆环惯性跟随</div></span><label class="ioswitch"><input type="checkbox" id="chkCursor"><span class="tr"></span></label></div>
+ <div class="row2" style="margin-top:6px;">
+ <label><span data-i18n="ui.ringSize">圆环大小</span> <span id="curSizeVal">24px</span><input type="range" id="rngCurSize" min="14" max="64" step="2" value="24"></label>
+ <label><span data-i18n="ui.ringThick">圆环粗细</span> <span id="curThkVal">1px</span><input type="range" id="rngCurThk" min="1" max="8" step="1" value="1"></label>
+ </div>
+ <div class="row2">
+ <label><span data-i18n="ui.ringInertia">圆环惯性</span> <span id="curInertiaVal">95%</span><input type="range" id="rngCurInertia" min="0" max="95" step="5" value="95"></label>
+ <label><span data-i18n="ui.dotSize">中心点大小</span> <span id="curDotVal">4px</span><input type="range" id="rngCurDot" min="2" max="12" step="1" value="4"></label>
+ </div>
+ <div class="row2">
+ <label><span data-i18n="ui.opacityLabel">不透明度</span> <span id="curOpVal">100%</span><input type="range" id="rngCurOp" min="20" max="100" step="5" value="100"></label>
+ <label><span data-i18n="ui.ringColor">圆环颜色</span><input type="color" id="inpCurColor" value="#000000"></label>
+ </div>
+ </div>
+ <p class="hint" data-i18n="ui.cursorHint">准星中心点严格跟随真实指针无延迟；圆环按惯性追赶。悬停可点元素时圆环放大。</p>
+ </div>
+ </section>
+
+ <section class="card" id="cardMembers">
+ <h3><span class="h3-title"><img class="ico-line sec-ico" src="img/people_icon_icon.png" alt="" style="vertical-align:-3px;margin-right:6px;"><span data-i18n="sidebar.membersTitle">群成员</span></span> <span class="h3-right"><button id="btnAdd" class="btn-gray pill" style="font-size:12px;padding:4px 12px;" data-i18n-title="members.add" title="添加成员"><span data-i18n="members.addBtn">＋ 添加</span></button><span class="caret">▾</span></span></h3>
+ <div class="card-body">
+ <div id="memberList"></div>
+ <p class="hint" data-i18n="members.hint">只有「启动」状态的成员参与每轮发言；「思考模式」对百炼 qwen3 等混合模型传 enable_thinking，DeepSeek 的深度思考请直接选用 deepseek-v4-pro。Agent 模式下角色为「主对话 / 工作」，主对话 AI 可使用工具。</p>
+ </div>
+ </section>
+
+ <section class="card" id="cardOrch">
+ <h3><span class="h3-title"><img class="ico-line sec-ico" src="img/code_icon_icon.png" alt="" style="vertical-align:-3px;margin-right:6px;"><span data-i18n="sidebar.orchTitle">可编程编排</span></span><span class="caret">▾</span></h3>
+ <div class="card-body">
+ <label>
+ <span data-i18n="orch.label">编排程序（仅 Chat 群聊模式生效；留空 = 全员并行、每轮一次同步）</span>
+ <textarea id="inpProgram" rows="6" spellcheck="false" style="font-family:Consolas,Menlo,monospace;font-size:12.5px;" data-i18n-placeholder="orch.placeholder" placeholder='{"list"="hosts","red":"blue"},{"list_hosts"="host","system"},{"see_red"="list_red"+"list_hosts"},{"scoreboards_g"="red","blue"},{"scoreboard_set"="list_hosts";"item"="points|**player**,(add/remove),(N+)";"by"="scoreboards_g"},{"execute"="scoreboards_g>5";"say"="list_hosts"="[name] has [scores=name] points"}'></textarea>
+ </label>
+ <p class="hint">
+ </p>
+ <p class="hint" id="orchModeHint" style="display:none;color:#FF9F0A;" data-i18n="orch.modeHint">当前会话为 Agent / Agent-2 模式：可编程编排仅 Chat 群聊模式生效（Agent 由主对话 AI 调度，Agent-2 由 user 发言与 /chat 指令驱动）。</p>
+ </div>
+ </section>
+
+ <section class="card" id="cardSys">
+ <h3><span class="h3-title"><img class="ico-line sec-ico" src="img/settings_icon_icon.png" alt="" style="vertical-align:-3px;margin-right:6px;"><span data-i18n="sidebar.sysTitle">系统</span></span><span class="caret">▾</span></h3>
+ <div class="card-body">
+ <div id="sysTokenBar" class="tokbar-host"></div>
+ <button id="btnMoreOpts" data-i18n-title="more.title" title="系统 / 安全 / 插件 / AI工具 / 聊天窗口 / llama.cpp 设置" data-i18n="more.title">更多选项</button>
+ <button id="btnLogout" data-i18n="system.logout">↪ 退出并注销登录</button>
+ <p class="hint" style="margin-top:10px;" data-i18n="system.logoutHint">只注销当前 UID 并停止服务当前客户端；不会关闭 CodeChat，也不会删除聊天、上传或设置。再次访问需要重新审批。</p>
+ <div class="sys-footer">
+ <span><img class="ico-line author-ico" src="img/person_icon_icon.png" alt="" style="width:14px;height:14px;vertical-align:-2px;margin-right:4px;"><span data-i18n="system.author">作者：ffuu8430059wowu@163.com</span></span>
+ <span><span class="badge">v27.01</span></span>
+ </div>
+ </div>
+ </section>
+ </aside>
+
+ <!-- 更多选项窗口：插件 / 聊天窗口 / llama.cpp 设置（左 tab 栏） -->
+ <div id="moreWin" class="mw-mask hidden" role="dialog" aria-modal="true" data-i18n-aria="more.window" aria-label="更多选项" tabindex="-1">
+ <div class="mw-win">
+ <div class="mw-tabs">
+ <button class="mw-tab" data-mtab="system"><img class="ico-line tab-ico" src="img/settings_icon_icon.png" alt=""><span data-i18n="more.system">系统设置</span></button>
+ <button class="mw-tab" data-mtab="security"><img class="ico-line tab-ico" src="img/key_icon.png" alt=""><span data-i18n="more.security">安全设置</span></button>
+ <button class="mw-tab on" data-mtab="plugins"><img class="ico-line tab-ico" src="img/puzzle_icon_icon.png" alt=""><span data-i18n="more.plugins">插件</span></button>
+ <button class="mw-tab" data-mtab="tools"><img class="ico-line tab-ico" src="img/hammer_icon_icon.png" alt=""><span data-i18n="more.tools">AI 工具</span></button>
+ <button class="mw-tab" data-mtab="ui"><img class="ico-line tab-ico" src="img/palette_icon_icon.png" alt=""><span data-i18n="more.ui">聊天窗口</span></button>
+ <button class="mw-tab" data-mtab="llama"><img class="ico-line tab-ico" src="img/llama.png" alt=""><span data-i18n="more.llamacpp">llama.cpp 设置</span></button>
+ <span class="mw-flex"></span>
+ <button class="mw-close" data-i18n-title="common.close" title="关闭">×</button>
+ </div>
+ <div class="mw-body">
+ <div class="mw-pane hidden" id="mwSystem">
+ <div class="account-settings">
+ <label><span data-i18n="system.uid">UID（唯一身份证）</span>
+ <div class="account-uid-row">
+ <input id="inpAccountUid" type="text" readonly spellcheck="false" aria-label="UID">
+ <button id="btnCopyUid" class="btn-gray pill" type="button" data-i18n="common.copy">复制</button>
+ </div>
+ </label>
+ <p class="hint" data-i18n="system.uidHint">这是连接时签发的完整 SHA-256 身份码；当前账号下的用户名档案都归属于它。</p>
+ <div style="margin:2px 0 6px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+ <button id="btnGenLoginCred" class="btn-blue pill" type="button" style="font-size:12.5px;padding:7px 13px;" data-i18n="credGen.btn">申请生成登录凭证</button>
+ <button id="btnCopyPassKey" class="btn-gray pill" type="button" style="font-size:12.5px;padding:7px 12px;" data-i18n="credGen.copyKey">复制密钥</button>
+ </div>
+ <p class="hint" id="loginCredGenStatus" style="margin-top:0;margin-bottom:8px;" data-i18n="credGen.hint">申请后需在 CodeChat.exe 控制台输入 y 确认，通过后浏览器会自动下载一次性加密凭证文件（小于 128KB）。</p>
+ <label><span data-i18n="system.userName">用户名称</span><input id="inpAccountName" type="text" maxlength="32" value="User" autocomplete="off"></label>
+ <p class="hint" data-i18n="system.userNameHint">修改名称会进入该名称独立的全新对话；切回原名即可恢复原账号与历史对话。AI 会把不同名称视为不同用户。</p>
+ <div class="row2">
+ <label><span data-i18n="system.uiLanguage">全局语言</span><select id="selUiLanguage"></select></label>
+ <label><span data-i18n="system.replyLanguage">AI 输出语言</span><select id="selReplyLang"></select></label>
+ </div>
+ <div id="mwSysTokenBar" class="tokbar-host"></div>
+ <div class="account-actions">
+ <button id="btnSaveAccount" class="btn-blue pill" type="button" data-i18n="system.save">保存系统设置</button>
+ <span id="accountStatus" class="testResult" role="status" aria-live="polite"></span>
+ </div>
+ <div class="account-avatar-block">
+ <span data-i18n="system.aiAvatar">AI 头像（当前 UID 全局生效）</span>
+ <div class="account-avatar-row">
+ <img id="aiAvatarPreview" alt="AI avatar" hidden>
+ <span id="aiAvatarFallback" class="avatar">AI</span>
+ <input id="inpAiAvatar" type="file" accept="image/png,image/jpeg,image/webp" style="display:none"><button id="btnChooseAiAvatar" class="btn-gray pill" type="button" data-i18n="system.chooseAvatar">选择头像图片</button>
+ <button id="btnRemoveAiAvatar" class="btn-gray pill" type="button" data-i18n="system.removeAvatar">移除头像</button>
+ </div>
+ <p class="hint" data-i18n="system.avatarHint">支持 PNG、JPEG、WebP；居中裁剪为 128×128，所有会话立即使用，成员自定义头像作为未设置时的回退。</p>
+ </div>
+ </div>
+ </div>
+ <div class="mw-pane hidden" id="mwSecurity">
+ <iframe id="securityFrame" data-i18n-title="more.security" title="安全设置" data-src="/core/" src="about:blank" loading="lazy"></iframe>
+ </div>
+ <div class="mw-pane" id="mwPlugins"></div>
+ <div class="mw-pane hidden" id="mwTools"></div>
+ <div class="mw-pane hidden" id="mwUi"></div>
+ <div class="mw-pane hidden" id="mwLlama">
+ <div class="swrow">
+ <span><span data-i18n="llama.autoStart">自启动服务</span></span>
+ <label class="ioswitch"><input type="checkbox" id="llAuto"><span class="tr"></span></label>
+ </div>
+ <div class="ll-group">
+ <b data-i18n="llama.cmdScripts">cmd 脚本</b><span data-i18n-html="llama.cmdScriptsBody">（固定位置，严格名称）：放入 <code>codechat\data\cmd\</code>，命名 <code>main.cmd</code> / <code>vision.cmd</code> / <code>audio.cmd</code>；缺失时手动拖入后刷新页面。</span><br>
+ <span id="llCmdStatus" style="display:inline-block;margin-top:6px;" data-i18n="llama.detecting">检测中…</span>
+ </div>
+ <label><span data-i18n="llama.exeCpu">CPU 版 llama.cpp 路径（llama-server.exe）</span><input id="llExeCpu" type="text" placeholder="C:\llama-server.exe"></label>
+ <label><span data-i18n="llama.exeGpu">专用处理器版 llama.cpp 路径（GPU/CUDA llama-server.exe）</span><input id="llExeGpu" type="text" placeholder="C:\llama-server-gpu.exe"></label>
+ <label><span data-i18n="llama.reserve">系统预留内存 n（MB，默认 1024）：剩余 y 与所需 x 之差须大于 n 才并行启动</span><input id="llReserve" type="number" min="0" max="131072" step="256" value="1024"></label>
+ <label><span data-i18n="llama.unloadBelow">主 AI 占用阈值 a（GB，默认 8）：内存不足时，主 AI 占用 &gt; a 则放弃视觉任务，≤ a 则卸载主 AI 处理图像</span><input id="llUnloadBelow" type="number" min="0" max="256" step="1" value="8"></label>
+ <details>
+ <summary style="cursor:pointer;color:#3b82f6;" data-i18n="llama.specSummary">.cmd/.bat 填写规范</summary>
+ <p class="hint" style="margin-top:6px;" data-i18n-html="llama.specBody">① <b>exe 行</b>：第一个带引号的 <code>"...llama-server.exe"</code> 路径——调度器只替换它来切换 CPU/GPU 版本（生成唯一临时 .cmd 副本执行，并在启动等待结束后清理，<b>你的原文件不动，ngl 等已写参数原样保留</b>）；<br>② <b>模型参数</b>：<code>-m qwen3.6-35b-a3b.gguf</code>（可用相对路径，配合 <code>cd /d "模型目录"</code>）——模型规模取文件名里的 <b>数字b</b>：MoE 取总参（<code>35b-a3b</code> → 35B），<code>0.8b</code> → 0.8B；<br>③ <b>量化</b>：文件名含 q4_k_m/q8_0/f16 等则按此估算内存（q4≈0.55GB/B、q8≈0.95、f16≈1.9），<b>缺省按 q4</b>；<br>④ <b>调度决策</b>（n 为系统预留，MB 制默认 1024；a 为主 AI 占用阈值 GB 默认 8）：剩余 y &gt; 所需 x 且 y - x &gt; n → 并行启动；不满足时：主 AI 占用 &gt; a → 放弃视觉任务，≤ a → 卸载主 AI 处理图像（完成后自动恢复）。图像任务默认 CPU 处理；<br>⑤ <b>同端口</b>：多个服务可同写 <code>--port 8080</code>，调度器靠停启互斥，不会冲突；续行符 <code>^</code> 缺失也能容错解析。</p>
+ </details>
+ <div style="margin-top:14px;display:flex;align-items:center;gap:10px;">
+ <button id="llSave" class="pill btn-blue" style="padding:9px 22px;font-size:14px;font-weight:600;" data-i18n="llama.save">保存设置</button>
+ <button id="llProbeNow" class="pill btn-gray" style="padding:9px 22px;font-size:14px;" data-i18n-title="llama.probeTitle" title="桥端包揽检测：进程 + 端口在线 + 串行挂起状态" data-i18n="llama.probe">立即检测</button>
+ <span id="llNote" style="font-size:12px;color:#8a919c;"></span>
+ </div>
+ </div>
+ </div>
+ </div>
+ </div>
+
+ <div id="progHint" style="display:none;"></div>
+
+ <main>
+ <div id="chatBg"><canvas id="starCanvas"></canvas></div>
+ <header>
+ <button id="btnMenu">☰</button>
+ <input id="groupName" data-i18n-title="header.sessionName" title="会话名称">
+ <span id="roundBadge">第 1 轮</span>
+ <span id="syncStatus"></span>
+ <button id="btnTheme" class="btn-gray icon-btn" type="button" data-i18n-title="cover.toggleTheme" title="切换浅色 / 深色主题" aria-label="切换主题">◐</button>
+ <button id="btnExport" class="btn-gray pill" style="font-size:13px;" data-i18n="chat.export">导出</button>
+ <button id="btnClear" class="btn-gray pill" style="font-size:13px;" data-i18n="chat.clear">清空</button>
+ </header>
+ <div id="chat"></div>
+ <button id="btnBottom" data-i18n-title="header.toLatestTitle" title="滚动到最新消息"><span data-i18n="header.toLatest">↓ 回到最新</span></button>
+ <footer style="position:relative;">
+ <div id="cmdBadge">command</div>
+ <div id="cmdHint" style="display:none;"></div>
+ <div id="cmdPanel" style="display:none;"></div>
+ <textarea id="inpMsg" placeholder="以 user: 身份发言（Enter 发送，Shift+Enter 换行）。输入 / 唤起指令模式。"></textarea>
+ <input type="file" id="filePicker" style="display:none;" multiple accept=".txt,.md,.json,.py,.csv,.log,.html,.htm,.pdf,.xlsx,.xls,.docx,.doc">
+ <div class="composer-btns">
+ <button id="btnUpload" class="btn-gray pill" data-i18n-title="composer.uploadTitle" title="上传文件注入上下文（/upload）"><img class="ico-line" src="img/two_folders_icon.png" style="width:16px;height:16px;vertical-align:-3px;" alt=""></button>
+ <button id="btnSend" class="btn-green pill">发送（user）</button>
+ <button id="btnRound" class="btn-blue pill" data-i18n="chat.runRound">▶ 进行一轮</button>
+ <input id="inpAutoN" type="number" value="3" min="1" max="99" data-i18n-title="composer.autoNTitle" title="连续轮数">
+ <button id="btnAuto" class="btn-gray pill" data-i18n="chat.autoRun">连续进行</button>
+ <button id="btnStop" class="btn-gray pill" data-i18n="chat.stop" disabled>停止</button>
+ <div id="thinkEffortWrap" class="think-effort-wrap">
+ <button id="btnThinkEffort" class="btn-gray pill think-effort-btn" type="button" aria-haspopup="menu" aria-expanded="false" data-i18n-title="thinkEffort.title" title="思考设置">
+ <img class="ico-line" src="img/bulb_icon_icon.png" style="width:17px;height:17px;" alt="">
+ <span id="thinkEffortLabel">默认</span>
+ </button>
+ <div id="thinkEffortMenu" class="think-effort-menu hidden" role="menu"></div>
+ </div>
+ <span class="spacer"></span>
+ <span class="share-note" data-i18n="composer.shareNote">流式输出 · 共享同步 · 输入 / 唤起指令</span>
+ </div>
+ <div style="text-align:center;font-size:11px;color:#999;padding:3px 0 1px;" data-i18n="composer.disclaimer">内容由AI生成，请仔细甄别 · github.com/m13479126638-a11y/code-chat</div>
+ </footer>
+ </main>
+ </div>
+
+ <!-- 新建会话向导 -->
+ <div id="wizMask">
+ <div id="wiz">
+ <h2 data-i18n="wiz.title">开启新会话</h2>
+ <div class="wsub" data-i18n="wiz.subtitle">选择一种模式并配置成员。原会话会自动保存在「聊天设置」的历史列表中。</div>
+ <label><span data-i18n="wiz.name">会话名称</span><input type="text" id="wizName" data-i18n-placeholder="wiz.namePlaceholder" placeholder="例如：产品脑暴 / 网页调研小组"></label>
+ <div class="modeseg">
+ <div class="mseg on" id="segGroup"><b><img class="mode-ico" src="img/icon-chat.png" alt=""><span data-i18n="wiz.modeChat"> 群聊模式</span></b><span data-i18n="wiz.modeChatDesc">多个 AI 同群闲聊讨论，每轮同步一次，全员共享记录</span></div>
+ <div class="mseg" id="segAgent"><b><img class="mode-ico" src="img/icon-agent.png" alt=""><span data-i18n="wiz.modeAgent"> Agent 模式</span></b><span data-i18n="wiz.modeAgentDesc">1 个主对话 AI 调度 ≤4 个工作 AI，可使用工具完成调研等任务</span></div>
+ <div class="mseg" id="segAgent2"><b><img class="mode-ico" src="img/icon-agent2.png" alt=""><span data-i18n="wiz.modeAgent2"> Agent-2 模式</span></b><span data-i18n="wiz.modeAgent2Desc">Agent 升级版：思考链实时展开、工具调用独立窗口；纯聊天无需核心服务在线，记录同步至本机 agent-data</span></div>
+ </div>
+
+ <div id="wizGroup">
+ <div class="wsec"><span><img class="ico-line" src="img/chat_icon_icon.png" alt="" style="width:15px;height:15px;vertical-align:-2px;margin-right:5px;"><span data-i18n="wiz.groupSec">纯用户群聊 · 创建后可在「聊天设置」里随时添加 AI 成员</span></span></div>
+ <div id="wizGroupList" style="display:none;"></div>
+ </div>
+
+ <div id="wizAgent" style="display:none;">
+ <div class="wsec" data-i18n="wiz.leadSec">主对话 AI（必选 · 上下文选择性管理，接收用户需求与工作 AI 输出）</div>
+ <div id="wizLead"></div>
+ <div class="wsec"><span data-i18n="wiz.workersSec">工作 AI（可选 · 至多 4 个）</span> <button id="btnWizAddWorker" class="btn-gray pill" style="font-size:12px;padding:3px 12px;float:right;" data-i18n="wiz.add">＋ 添加</button></div>
+ <div id="wizWorkers"></div>
+ <div class="wsec" data-i18n="wiz.toolsSec">Agent 工具（主对话 AI 可在轮次中调用）</div>
+ <div class="toolgrid" id="wizTools"></div>
+ <label style="margin-top:10px;"><span data-i18n="wiz.goal">任务目标（将作为第 1 条 user 需求发出）</span><textarea id="wizGoal" rows="2" data-i18n-placeholder="wiz.optional" placeholder="可选"></textarea></label>
+ </div>
+
+ <div id="wizAgent2" style="display:none;">
+ <div class="wsec" data-i18n="wiz.lead2Sec">主 AI（必选 · 默认应答者，由「▶ 进行一轮」触发）</div>
+ <div id="wizLead2"></div>
+ <div class="wsec"><span data-i18n="wiz.members2Sec">AI 成员（可选 · 至多 4 个 · 不随轮次触发，仅由 /chat 指令召唤）</span> <button id="btnWizAddMember2" class="btn-gray pill" style="font-size:12px;padding:3px 12px;float:right;" data-i18n="wiz.add">＋ 添加</button></div>
+ <div id="wizMembers2"></div>
+ <div class="wsec" data-i18n="wiz.tools2Sec">可用工具（勾选注入本会话提示词：内置默认开启，MCP 默认不选）</div>
+ <div id="wizTools2"></div>
+ <label style="margin-top:10px;"><span data-i18n="wiz.goal2">第一条消息（将作为第 1 条 user 消息发出）</span><textarea id="wizGoal2" rows="2" data-i18n-placeholder="wiz.optional" placeholder="可选"></textarea></label>
+ <div class="hint" style="margin-top:6px;" data-i18n="wiz.agent2Hint">纯聊天无需核心服务在线；调用本机工具（终端/联网/文件等）时需核心服务在线，断开时工具会返回明确错误。聊天记录实时同步到本机 agent-data 目录。</div>
+ </div>
+
+ <div id="wizErr"></div>
+ <div class="wbtns">
+ <button id="btnWizCancel" class="btn-gray pill" data-i18n="common.cancel">取消</button>
+ <button id="btnWizCreate" class="btn-blue pill" data-i18n="wiz.create">创建会话</button>
+ </div>
+ </div>
+ </div>
+
+ <datalist id="modelListBailian">
+ <option value="qwen3.8-max">
+ <option value="qwen3.8-flash">
+ <option value="qwen3.8-27b">
+ <option value="qwen3.7-plus">
+ <option value="qwen3.7-max">
+ <option value="qwen3.7-flash">
+ <option value="qwen3.6-plus">
+ <option value="qwen3.6-max">
+ <option value="qwen3.6-flash">
+ <option value="kimi-k3">
+ <option value="kimi-k2.6">
+ <option value="kimi-k2.7-code">
+ <option value="glm-5.2">
+ <option value="glm-5.1">
+ <option value="glm-5">
+ <option value="minimax-m3">
+ <option value="deepseek-v4-pro-0813">
+ <option value="deepseek-v4-pro">
+ <option value="deepseek-v4-flash">
+ </datalist>
+
+ <datalist id="modelListDeepseek">
+ <option value="deepseek-v4-pro">
+ <option value="deepseek-v4-flash">
+ <option value="deepseek-v4-flash-vision-exp">
+ </datalist>
+
+ <script src="js/01-core.js"></script>
+<script src="js/02-context.js"></script>
+<script src="js/03-tools.js"></script>
+<script src="js/04-engines.js"></script>
+<script src="js/05-session.js"></script>
+<script src="js/06-autorun.js"></script>
+<script src="js/07-ui.js"></script>
+<script src="js/08-epip.js"></script>
+<script src="js/09-cover.js"></script>
+<script src="js/10-account.js"></script>
+<script src="js/universe.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

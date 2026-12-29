@@ -1,0 +1,31 @@
+/* 主题示例：Ocean —— 只覆盖 CSS 变量值，不动任何 class。
+   使用：app.json 加 "themeCss": "ui/themes/ocean.css" */
+:root {
+  --tint: #0e7490;
+  --tint2: #14b8a6;
+  --bgGray: #eef4f8;
+  --surface: #ffffff;
+  --surface-2: #e2edf4;
+  --chat-ai: #e2edf4;
+  --danger: #e11d48;
+  --warning: #d97706;
+  --focus: rgba(14, 116, 144, .18);
+}
+body.dark {
+  --tint: #22d3ee;
+  --tint2: #2dd4bf;
+  --surface: #0b1a24;
+  --surface-2: #12293a;
+  --surface-3: #0a141d;
+  --bgGray: #081018;
+  --text: #e6f2f8;
+  --text-2: #b8ccd8;
+  --text-3: #7d99aa;
+  --line: rgba(148, 197, 216, .14);
+  --line-strong: rgba(148, 197, 216, .22);
+  --chat-ai: #12293a;
+  --header-bg: rgba(8, 16, 24, .8);
+  --danger: #fb7185;
+  --warning: #fbbf24;
+  --focus: rgba(34, 211, 238, .22);
+}

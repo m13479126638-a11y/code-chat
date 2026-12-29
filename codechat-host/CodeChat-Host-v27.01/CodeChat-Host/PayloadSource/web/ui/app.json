@@ -1,0 +1,222 @@
+{
+    "schema": 2,
+    "lang": "zh",
+    "cover": {
+        "title": "Code Chat",
+        "modes": [
+            "chat",
+            "agent",
+            "agent2"
+        ]
+    },
+    "views": {
+        "welcome": {
+            "component": "welcomeCover",
+            "props": {
+                "modes": [
+                    "chat",
+                    "agent",
+                    "agent2"
+                ]
+            }
+        },
+        "chat": {
+            "component": "chatView",
+            "features": [
+                "orchestration",
+                "members"
+            ]
+        },
+        "agent": {
+            "component": "agentView",
+            "features": [
+                "cmd",
+                "powershell",
+                "python",
+                "core",
+                "webfetch",
+                "textfile",
+                "keymouse",
+                "screenshot",
+                "sysinfo",
+                "exec_history",
+                "plugin",
+                "vision",
+                "plot",
+                "memo",
+                "tasklist",
+                "history",
+                "time",
+                "inquiry",
+                "query"
+            ]
+        },
+        "agent2": {
+            "component": "agent2View",
+            "features": [
+                "cmd",
+                "powershell",
+                "python",
+                "core",
+                "webfetch",
+                "textfile",
+                "keymouse",
+                "screenshot",
+                "sysinfo",
+                "exec_history",
+                "plugin",
+                "vision",
+                "plot",
+                "time",
+                "write",
+                "memo",
+                "tasklist",
+                "history",
+                "query",
+                "inquiry"
+            ]
+        }
+    },
+    "sidebar": [
+        {
+            "id": "cardSess",
+            "component": "sessionList",
+            "titleKey": "sidebar.sessions",
+            "modes": [
+                "chat",
+                "agent",
+                "agent2"
+            ],
+            "open": true
+        },
+        {
+            "id": "cardApi",
+            "component": "apiSettings",
+            "titleKey": "sidebar.api",
+            "modes": [
+                "chat",
+                "agent",
+                "agent2"
+            ],
+            "open": true
+        },
+        {
+            "id": "cardPlugins",
+            "component": "plugins",
+            "titleKey": "sidebar.plugins",
+            "modes": [
+                "chat",
+                "agent",
+                "agent2"
+            ],
+            "feature": "plugins"
+        },
+        {
+            "id": "cardAiOrk",
+            "component": "aiork",
+            "titleKey": "sidebar.aiork",
+            "modes": [
+                "chat",
+                "agent",
+                "agent2"
+            ],
+            "feature": "aiork"
+        },
+        {
+            "id": "cardCtx",
+            "component": "contextSettings",
+            "titleKey": "sidebar.context",
+            "modes": [
+                "chat",
+                "agent",
+                "agent2"
+            ]
+        },
+        {
+            "id": "cardTask",
+            "component": "agentTaskHub",
+            "titleKey": "sidebar.taskHub",
+            "modes": [
+                "agent"
+            ]
+        },
+        {
+            "id": "cardUi",
+            "component": "uiTweaks",
+            "titleKey": "sidebar.ui",
+            "modes": [
+                "chat",
+                "agent",
+                "agent2"
+            ]
+        },
+        {
+            "id": "cardMembers",
+            "component": "memberList",
+            "titleKey": "sidebar.members",
+            "modes": [
+                "chat",
+                "agent"
+            ]
+        },
+        {
+            "id": "cardOrch",
+            "component": "orchestration",
+            "titleKey": "sidebar.orch",
+            "modes": [
+                "chat"
+            ],
+            "feature": "orchestration"
+        },
+        {
+            "id": "cardSys",
+            "component": "system",
+            "titleKey": "sidebar.system",
+            "modes": [
+                "chat",
+                "agent",
+                "agent2"
+            ]
+        }
+    ],
+    "moreSettings": {
+        "tabs": [
+            {
+                "id": "more-system",
+                "component": "systemSettings",
+                "titleKey": "more.system"
+            },
+            {
+                "id": "more-security",
+                "component": "securitySettings",
+                "titleKey": "more.security"
+            },
+            {
+                "id": "more-llamacpp",
+                "component": "llamaSettings",
+                "titleKey": "more.llamacpp",
+                "feature": "llama"
+            },
+            {
+                "id": "more-plugins",
+                "component": "pluginSettings",
+                "titleKey": "more.plugins",
+                "feature": "plugins"
+            },
+            {
+                "id": "more-ui",
+                "component": "uiSettings",
+                "titleKey": "more.ui"
+            }
+        ]
+    },
+    "features": {
+        "plugins": true,
+        "aiork": true,
+        "llama": true,
+        "vision": true,
+        "agent2": true,
+        "plot": true,
+        "orchestration": true
+    }
+}
